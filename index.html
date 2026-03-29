@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Homestay Master Pro v9.0</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <!-- MÀN HÌNH ĐĂNG NHẬP -->
+    <div id="auth-overlay" class="overlay">
+        <div class="auth-box">
+            <div class="auth-header">
+                <h2>ADMIN LOGIN</h2>
+                <p>Hệ thống quản trị Homestay v9.0</p>
+            </div>
+            <input type="password" id="auth-pass" placeholder="Mật khẩu hệ thống (123)">
+            <button onclick="handleAuth()" id="auth-btn">TRUY CẬP</button>
+        </div>
+    </div>
+
+    <!-- MODAL HÓA ĐƠN & DỊCH VỤ -->
+    <div id="modal-overlay" class="modal-overlay" style="display:none" onclick="if(event.target==this) closeModal()">
+        <div class="modal-box shadow-lg">
+            <div id="modal-content"></div>
+            <div class="modal-footer">
+                <button class="btn-close" onclick="closeModal()">ĐÓNG</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-content" class="app-container" style="display:none">
+        <!-- SIDEBAR / NAVIGATION -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="logo-icon">H</div>
+                <span>HOMESTAY<b>PRO</b></span>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="nav-item active" id="btn-input" onclick="switchTab('input')">
+                    <i>+</i> <span>Nhập Booking</span>
+                </button>
+                <button class="nav-item" id="btn-report" onclick="switchTab('report')">
+                    <i>📊</i> <span>Báo Cáo Chi Tiết</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <button onclick="logout()" class="btn-logout">Đăng xuất</button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="content-area">
+            <!-- TAB 1: NHẬP LIỆU -->
+            <div id="tab-input" class="tab-pane active">
+                <div class="page-header">
+                    <h2>Quản lý Đặt phòng</h2>
+                    <p>Kiểm tra trạng thái và thêm khách mới</p>
+                </div>
+
+                <section class="card glass">
+                    <div class="card-header">
+                        <h3>📅 Trạng Thái 7 Ngày Tới</h3>
+                        <div class="calendar-controls">
+                            <button class="btn-icon" onclick="moveSlide(-7)">❮</button>
+                            <select id="slideMonth" onchange="jumpToDate()"></select>
+                            <button class="btn-icon" onclick="moveSlide(7)">❯</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table id="slideGrid" class="grid-table">
+                            <thead><tr id="gridHeader"></tr></thead>
+                            <tbody id="gridBody"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <h3>➕ Phiếu Đăng ký Mới</h3>
+                    <form id="bookingForm" class="grid-form">
+                        <div class="input-group"><label>Họ tên khách</label><input type="text" id="guestName" required></div>
+                        <div class="input-group"><label>Số điện thoại</label><input type="tel" id="guestPhone" required></div>
+                        <div class="input-group"><label>Nguồn khách</label>
+                            <select id="guestSource">
+                                <option value="Fanpage">Fanpage</option><option value="Tiktok">Tiktok</option>
+                                <option value="Booking.com">Booking.com</option><option value="Airbnb">Airbnb</option>
+                                <option value="Khác">Khác</option>
+                            </select>
+                        </div>
+                        <div class="input-group"><label>Phòng</label>
+                            <select id="roomNumber" required>
+                                <option value="">Chọn phòng</option>
+                                <script>for(let i=1;i<=10;i++) document.write(`<option value="R${i}">Phòng R${i}</option>`);</script>
+                            </select>
+                        </div>
+                        <div class="input-group"><label>Ngày nhận</label><input type="date" id="checkIn" required></div>
+                        <div class="input-group"><label>Ngày trả</label><input type="date" id="checkOut" required></div>
+                        <div class="input-group"><label>Giá thỏa thuận (VNĐ/đêm)</label><input type="number" id="manualPrice"></div>
+                        <div class="input-group action-group"><button type="submit" class="btn-submit">LƯU ĐẶT PHÒNG</button></div>
+                    </form>
+                </section>
+            </div>
+
+            <!-- TAB 2: BÁO CÁO -->
+            <div id="tab-report" class="tab-pane">
+                <div class="page-header">
+                    <h2>Báo cáo Doanh thu Chi tiết</h2>
+                    <div class="header-actions">
+                        <button class="btn-excel" onclick="exportExcel()">📥 XUẤT EXCEL</button>
+                    </div>
+                </div>
+
+                <section class="card alert-section glass">
+                    <h3>🔔 Nhắc nhở Check-in (7 ngày tới)</h3>
+                    <div class="alert-slider"><div id="alert-container" class="alert-inner"></div></div>
+                </section>
+
+                <section class="card filter-section">
+                    <div class="filter-bar">
+                        <div class="mode-tabs">
+                            <button class="mode-btn active" onclick="setReportMode('date', this)">Ngày</button>
+                            <button class="mode-btn" onclick="setReportMode('month', this)">Tháng</button>
+                        </div>
+                        <input type="date" id="reportDate" onchange="updateReport()">
+                        <input type="month" id="reportMonth" onchange="updateReport()" style="display:none">
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="table-responsive">
+                        <table class="report-table">
+                            <thead>
+                                <tr>
+                                    <th>Phòng</th>
+                                    <th>Khách hàng & SĐT</th>
+                                    <th>Nguồn</th>
+                                    <th>Lưu trú</th>
+                                    <th>Tiền Phòng</th>
+                                    <th>Tiền Dịch vụ</th>
+                                    <th>Nội dung Dịch vụ</th>
+                                    <th>Tổng cộng</th>
+                                    <th>Ghi chú</th>
+                                    <th>Xoá</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reportTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="report-footer">
+                        <button onclick="saveAllChanges()" class="btn-save-all">💾 LƯU TẤT CẢ THAY ĐỔI</button>
+                        <button onclick="resetData()" class="btn-danger">RESET DỮ LIỆU</button>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
